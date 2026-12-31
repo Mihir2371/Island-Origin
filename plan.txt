@@ -203,6 +203,13 @@ Likely display objects:
 F. custom
 Purpose:
 - Allow creators to compose a display from supported building blocks.
+- Unlike the built-in display types, custom does not use a predefined
+  component arrangement.
+- The pack creator decides which supported components to include, their
+  order, and their layout/arrangement.
+- Custom remains constrained to Island's supported declarative component
+  vocabulary; creator flexibility does not permit arbitrary code execution
+  or unrestricted native view inflation.
 
 Potential shared building blocks:
 - app icon / system icon / pack asset image.
@@ -264,9 +271,10 @@ Topics to settle later:
 - Exact JSON representation of collapsed, compact, and expanded content.
 - Whether a display type can omit a state or must provide all three.
 - Whether compact and expanded layouts are independently defined.
-- Whether each display type has a fixed component arrangement or allows
-  component placement/reordering.
-- Which components are mandatory for each display type and state.
+- Exact predefined component arrangements for each built-in display type.
+- Which components are mandatory or optional for each built-in display type
+  and state.
+- Exact custom layout syntax, supported layout rules, and placement options.
 - Whether display types share one common component vocabulary.
 - How dynamic event values are bound into text and component properties.
 - How pack assets are referenced and validated.
@@ -277,9 +285,9 @@ Topics to settle later:
 
 Topics to settle later:
 - Whether compact and expanded layouts are both defined independently.
-- Whether each display type has a fixed component arrangement or allows
-  component placement/reordering.
-- Which components are mandatory for each display type.
+- Exact predefined component arrangements for each built-in display type.
+- Which components are mandatory or optional for each built-in display type.
+- Exact custom layout syntax, supported layout rules, and placement options.
 - Whether display types share one common component vocabulary.
 - How dynamic event values are bound into text and component properties.
 - How pack assets are referenced and validated.
