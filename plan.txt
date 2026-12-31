@@ -1,403 +1,47 @@
-ISLAND MODULE SYSTEM — WORKING PLAN
-Status: Temporary planning document; specification is not final.
-Repository: Mihir2371/Island-Origin
-Branch: main
+# Island module system — event and display contract
 
-============================================================
-1. PACKAGE / IMPORT FORMAT (AGREED)
-============================================================
+## Package format
+One ZIP contains root `index.json`, `modules/*.json`, and optional shared `assets/`. The manifest describes pack metadata and module paths. Each module has `id`, `name`, `description`, `triggers`, `display`, and `actions`. Module IDs are unique within a pack; modules are independently enabled/disabled.
 
-A creator distributes one ZIP package containing multiple modules and
-shared assets:
+## Triggers and filters
+A trigger names one event and may have a filter and action reference. No filter matches all events of that type. Current filter operators: `eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `contains`, `exists`, `in`.
 
-Main-Pack.zip/
-  index.json
-  modules/
-    notifications.json
-    battery.json
-    media.json
-    connectivity.json
-  assets/
-    appicon.png
-    icons/
-    images/
-    animations/
+## System event catalogue
+- Notifications: `notification.posted`, `notification.removed` (notification-listener access).
+- Cellular calls: `call.phone.state.changed` with `state=idle|ringing|active`, `ringing`, `active` (runtime `READ_PHONE_STATE`; no number or call-log access).
+- VoIP: `call.voip.notification.posted`, `call.voip.notification.removed`, alongside generic `call.notification.changed` (notification-listener access; app must publish a call-category notification).
+- Media/clock: `media.notification.changed`, `timer.notification.changed`, `stopwatch.notification.changed` (notification heuristics).
+- Power: `battery.changed`, `battery.charging.started`, `battery.charging.stopped`, `battery.low`, `battery.okay`, `battery.saver.changed`.
+- Device: `device.screen.on`, `device.screen.off`, `device.flashlight.changed`.
+- Connectivity: `connectivity.airplane.changed`, `connectivity.wifi.changed`, `connectivity.bluetooth.changed`, `connectivity.nfc.changed`, `connectivity.hotspot.changed`, `connectivity.vpn.changed`, `network.connectivity.changed`, `network.connected`, `network.disconnected`.
+- Bluetooth: `bluetooth.device.connected`, `bluetooth.device.disconnected` (name/address may be hidden by OS/OEM).
+- USB/debugging: `usb.connected`, `usb.disconnected`, `usb.state.changed`, `developer.usb_debugging.changed`, `developer.wireless_debugging.changed`.
+- Audio: `audio.ringer.changed`, `audio.dnd.changed`, `audio.headset.changed`.
+- Apps/time: `application.installed`, `application.uninstalled`, `application.updated`, `system.time.changed`.
 
-- index.json is at the ZIP root and is required.
-- modules/ contains the individual module JSON files.
-- assets/ contains shared assets used by any module in the pack.
-- The ZIP is imported as one pack.
-- index.json lists the modules included in the pack and their paths.
-- Module files reference shared assets using paths relative to the pack root.
-- The pack may contain any number of modules.
-- Individual modules can be enabled or disabled after import.
-- A bad module should ideally not prevent other valid modules in the pack
-  from being imported; exact validation/import policy remains to be designed.
+All system detections are informational, not shortcuts. Vendor builds may suppress broadcasts or settings observers. Screen recording has no universal public API for observing another app's MediaProjection session; voice recording likewise has no universal cross-app event. They require OEM signals or observable notifications. Download/upload progress, navigation and delivery activities need app notifications or explicit integrations.
 
-Pack manifest example:
+## Display types and components
+Six types are agreed: `notification`, `media`, `progress`, `live_activity`, `status`, `custom`. Every type can use:
+- **collapsed**: small pill and minimal icon/short label.
+- **compact**: single-row popup with horizontal margins and standard height.
+- **expanded**: vertically larger content.
 
-{
-  "schemaVersion": 1,
-  "pack": {
-    "id": "com.example.mainpack",
-    "name": "Main Pack",
-    "version": "1.0.0",
-    "author": "Example",
-    "description": "A collection of Island modules",
-    "icon": "assets/appicon.png"
-  },
-  "modules": [
-    {
-      "id": "notifications",
-      "file": "modules/notifications.json",
-      "enabled": true
-    },
-    {
-      "id": "battery",
-      "file": "modules/battery.json",
-      "enabled": true
-    }
-  ]
-}
+Built-in types use Island-owned arrangements. Their component vocabulary:
+- notification: app identity, title, message, timestamp, optional avatar/media preview/group count.
+- media: app identity, artwork, title, artist/source, progress, playback state, optional controls/waveform.
+- progress: task identity, title/status, progress, percent, optional time remaining/size.
+- live_activity: service identity, title/details, leading/trailing values, timer/countdown, progress, optional actions.
+- status: system icon, title/state/value, detail, optional progress/secondary indicator.
+- custom: restricted declarative image, text, progress ring/bar, waveform, button/action reference, spacer/divider and layout group components. No scripts, arbitrary view inflation, or shell.
 
-PACK ICON RULES (AGREED)
-- Each pack has one icon, referenced by pack.icon (suggested path:
-  assets/appicon.png).
-- There are no individual module icons.
-- If the pack icon is missing or invalid, Island uses a built-in fallback
-  icon.
-- The icon represents the pack in the module manager.
+The finalized component JSON schema, full state-specific built-in layouts, custom layout renderer, and production-quality renderer are still outstanding. The current renderer is only a text prototype.
 
-============================================================
-2. INDIVIDUAL MODULE METADATA (AGREED)
-============================================================
+## Actions and safety
+Actions contain a non-empty `operations` array executed sequentially. Stop on first failure and log module, action, operation index and reason. Current actions: app open, HTTP(S) URL open, settings screens, notification settings/open, media transport keys, Island expand/collapse/dismiss, and Island-owned timer/stopwatch. No arbitrary scripts or shell commands. External Google Clock integration must use verified observable/public interfaces only.
 
-Each file in modules/ describes one module.
+## Permissions
+Overlay permission shows the Island. Notification listener access enables notifications/VoIP/media/clock events. Optional runtime phone-state permission enables cellular call-state events; no READ_CALL_LOG or phone number collection. Other event sources use public Android APIs where available and remain OEM-dependent.
 
-Required metadata:
-- id: unique module identifier within the pack.
-- name: human-readable module name.
-- description: what the module does.
-
-No individual module version field is required.
-
-Initial module skeleton:
-
-{
-  "id": "notifications",
-  "name": "Notifications",
-  "description": "Displays supported notifications in Island",
-  "triggers": [],
-  "display": {},
-  "actions": {}
-}
-
-============================================================
-3. TRIGGERS AND FILTERS (STRUCTURE AGREED; DETAILS DEFERRED)
-============================================================
-
-- A module may contain multiple triggers. This is agreed.
-- Each trigger will identify an event.
-- Filters are optional conditions that decide which matching events
-  should activate the trigger.
-- No filter means all events of that event type are eligible.
-- Exact event names, event payload fields, filter syntax, operators,
-  validation, and supported trigger/action relationships will be designed
-  later. Do not treat earlier examples as a finalized event API.
-
-Illustrative trigger only:
-
-{
-  "event": "notification.posted",
-  "filter": {
-    "package": "com.whatsapp"
-  }
-}
-
-FILTER ENGINE DIRECTION (PROPOSED)
-- Use a generic filter evaluator with a built-in registry of supported
-  event fields and operators.
-- Module JSON describes conditions; it never executes code.
-- Event-specific fields and supported operators will be explicitly
-  documented later.
-- Unsupported fields/operators should be rejected during validation,
-  rather than silently ignored.
-
-============================================================
-4. DISPLAY SYSTEM (DISPLAY TYPES AGREED IN PRINCIPLE)
-============================================================
-
-Each module's display configuration selects a display type. Each type
-contains a set of display objects/components appropriate to that use case.
-For example, a progress display may contain an app identity component and
-a progress-ring component. The following is a working component map, not
-a frozen schema. Component names, required/optional status, and exact JSON
-syntax still need to be decided together.
-
-A. notification
-Purpose:
-- Show incoming alerts and messages.
-
-Likely display objects:
-- app identity: app icon and/or app name.
-- title: notification title or sender.
-- message: notification body.
-- timestamp: notification time.
-- optional sender/avatar image.
-- optional attachment/media preview.
-- optional grouped-notification count.
-
-B. media
-Purpose:
-- Show currently playing audio or other media sessions.
-
-Likely display objects:
-- app identity: media app icon/name.
-- artwork: album, podcast, or media artwork.
-- title: track/episode title.
-- subtitle: artist, creator, or source.
-- playback progress/timeline.
-- playback state: playing/paused.
-- optional controls: play/pause, next, previous.
-- optional waveform or audio visualizer.
-
-C. progress
-Purpose:
-- Show an ongoing task such as download, upload, install, or transfer.
-
-Likely display objects:
-- app/task identity: app icon and/or task icon.
-- title: task or file name.
-- subtitle/status: downloading, installing, etc.
-- progress indicator: ring and/or bar.
-- percentage or progress value.
-- optional secondary information such as time remaining or file size.
-
-D. live_activity
-Purpose:
-- Show an activity that remains relevant while it is ongoing, such as a
-  timer, navigation session, delivery, or ride.
-
-Likely display objects:
-- activity/service identity icon.
-- title.
-- subtitle or contextual details.
-- leading and trailing values (for example, ETA and distance).
-- optional timer/countdown.
-- optional progress indicator.
-- optional action controls.
-
-E. status
-Purpose:
-- Show a device or system state, such as battery, charging, Bluetooth,
-  Wi-Fi, USB, hotspot, or recording state.
-
-Likely display objects:
-- status/system icon.
-- title or state label.
-- current value/state.
-- optional detail/subtitle.
-- optional progress ring/bar (for example, battery percentage).
-- optional secondary indicator.
-
-F. custom
-Purpose:
-- Allow creators to compose a display from supported building blocks.
-- Unlike the built-in display types, custom does not use a predefined
-  component arrangement.
-- The pack creator decides which supported components to include, their
-  order, and their layout/arrangement.
-- Custom remains constrained to Island's supported declarative component
-  vocabulary; creator flexibility does not permit arbitrary code execution
-  or unrestricted native view inflation.
-
-Potential shared building blocks:
-- app icon / system icon / pack asset image.
-- text (title, subtitle, body, small label).
-- image or artwork.
-- progress ring.
-- progress bar.
-- waveform.
-- button/action control.
-- spacer/divider or layout grouping.
-
-The custom type should still use a restricted declarative component set.
-No arbitrary Java/Kotlin/JavaScript execution or arbitrary native view
-inflation from module JSON.
-
-============================================================
-5. ISLAND PRESENTATION STATES (AGREED)
-============================================================
-
-Every display type can be presented through three Island states. These
-states describe the overall Island presentation, not separate display
-types. A display type supplies its content/components; the state controls
-how that content is laid out and how much screen space the Island uses.
-
-A. collapsed
-- The normal, small Island/pill remains in its standard position and size.
-- Shows only a minimal event representation suitable for the available
-  space (for example, an app/status icon or a short event indicator).
-- Does not expand horizontally to the screen edges.
-- Does not grow vertically into a popup.
-
-B. compact
-- A popup presentation used for brief events such as charging, connection
-  changes, or short notifications.
-- The Island extends horizontally toward the left and right screen edges,
-  while preserving a professional, deliberate margin from both edges.
-- It does not increase the Island's vertical height; it remains within the
-  standard Island height.
-- Content must be adapted to this narrow, single-row/standard-height
-  presentation. Components that do not fit may be omitted or represented
-  more compactly; exact rules remain to be designed.
-
-C. expanded
-- The fully expanded Island presentation.
-- May grow vertically and use a larger layout to show more information,
-  images, progress details, and interactive controls.
-- Exact dimensions, animation, and layout rules remain to be designed.
-
-All display types (notification, media, progress, live_activity, status,
-custom) may define content for these states as appropriate. Not every
-component must appear in every state. The module/display schema should
-make it possible to specify the components and content for each state.
-
-============================================================
-6. DISPLAY LAYOUTS AND BEHAVIOUR (NOT YET DECIDED)
-============================================================
-
-Topics to settle later:
-- Exact JSON representation of collapsed, compact, and expanded content.
-- Whether a display type can omit a state or must provide all three.
-- Whether compact and expanded layouts are independently defined.
-- Exact predefined component arrangements for each built-in display type.
-- Which components are mandatory or optional for each built-in display type
-  and state.
-- Exact custom layout syntax, supported layout rules, and placement options.
-- Whether display types share one common component vocabulary.
-- How dynamic event values are bound into text and component properties.
-- How pack assets are referenced and validated.
-- Display duration, auto-collapse, and persistence rules.
-- How display updates and repeated events are handled.
-- Accessibility labels and fallback behaviour for missing content.
-
-
-Topics to settle later:
-- Whether compact and expanded layouts are both defined independently.
-- Exact predefined component arrangements for each built-in display type.
-- Which components are mandatory or optional for each built-in display type.
-- Exact custom layout syntax, supported layout rules, and placement options.
-- Whether display types share one common component vocabulary.
-- How dynamic event values are bound into text and component properties.
-- How pack assets are referenced and validated.
-- Display duration, auto-collapse, and persistence rules.
-- How display updates and repeated events are handled.
-- Accessibility labels and fallback behaviour for missing content.
-
-============================================================
-6. ACTIONS (STRUCTURE AGREED; OPERATION CATALOG OPEN)
-============================================================
-
-- Each module has an actions object containing named action definitions.
-- A named action contains an "operations" array.
-- Each array entry describes one declarative operation with a supported
-  operation type and any required parameters.
-- Operations execute sequentially, in array order.
-- An action may contain one or more operations; an empty operations array
-  is invalid.
-- Display components or other supported interaction points can reference
-  a named action by its action ID.
-- Operations are restricted to an explicit Island allowlist. No arbitrary
-  scripts, code execution, or unrestricted shell commands.
-
-FAILURE HANDLING (AGREED)
-- If an operation fails, stop executing that action immediately.
-- Do not execute any subsequent operations in that action.
-- Return/report a failure reason.
-- Record the failure in Island's app/module logs, identifying the module,
-  action ID, and the exact operation position (array index / operation
-  number) that failed, along with the failure reason.
-- Prefer reporting the operation's JSON source line as well when available;
-  the operation index must remain available even if source line tracking
-  is unavailable (for example, after JSON normalization).
-
-POTENTIAL OPERATION CATEGORIES (INITIAL IDEAS; NOT FINAL)
-- application: open an app or supported activity.
-- notification: open, dismiss, or reply where Android permits.
-- media: play, pause, next, previous.
-- system: supported system controls/settings.
-- navigation: open a map or destination.
-- url: open a web link.
-- island: expand, collapse, dismiss.
-- timer: start, pause, resume, reset, stop.
-- stopwatch: start, pause, resume, reset, stop.
-
-Exact operation names, parameters, permissions, confirmation rules, and
-external-app integration support remain to be designed. Timer and
-stopwatch operations may target Island-owned timers/stopwatches; external
-apps such as Google Clock must only be supported where a verified
-integration interface exists.
-
-============================================================
-7. ASSETS (PACKAGE DIRECTION AGREED; FULL RULES OPEN)
-============================================================
-
-- Assets are shared at the pack level in assets/.
-- Multiple modules may reference the same asset.
-- Suggested organization:
-    assets/icons/
-    assets/images/
-    assets/animations/
-- These subfolders are conventions, not yet enforced.
-- Pack icon is the single pack-level icon; module icons are not used.
-- Exact supported formats, size limits, path rules, caching, and animation
-  support remain to be specified.
-
-============================================================
-8. SECURITY / VALIDATION PRINCIPLES
-============================================================
-
-- JSON is declarative data, not executable code.
-- Island owns event listening, event normalization, filtering, rendering,
-  and action execution.
-- Modules can only use supported events, fields, components, and actions.
-- Validate JSON structure and all asset paths before activation.
-- Reject path traversal and references outside the imported pack.
-- Restrict image dimensions, file sizes, and animation resource use.
-- Request Android permissions through Island's normal user-facing flows;
-  a module cannot grant itself permissions.
-
-============================================================
-9. CURRENT NEXT STEP
-============================================================
-
-Continue designing the display section one display type at a time.
-For each display type, agree on:
-1. Its component/object list.
-2. Required versus optional components.
-3. Properties each component needs.
-4. How components are arranged in compact and expanded states.
-5. Which values can come from event data.
-
-This file is a temporary working plan. It records current decisions and
-proposals; it is not an implementation specification and does not mean
-the module system has been coded.
-
-
-============================================================
-10. TIMER / STOPWATCH INTEGRATION (UPDATED DIRECTION)
-============================================================
-
-- Google Clock is the intended external Clock app integration target for
-  timer and stopwatch detection.
-- Vivo Clock is no longer a target for the initial integration.
-- Detection should first investigate Google Clock's observable Android
-  interfaces, especially notifications and any documented/exported
-  integration points.
-- Do not assume that Google Clock exposes a stable third-party API or that
-  internal broadcasts/actions are public. Verify the installed app's
-  actual behaviour and component accessibility before depending on them.
-- The timer/stopwatch trigger class and its event/state fields remain part
-  of the module-system design; exact event names and payloads are not yet
-  finalized.
+## Remaining implementation work
+Complete component schema validation, rich renderer for all display types/states, custom declarative layouts, MediaSession integration, reliable app-specific progress/live-activity sources, and OEM-specific screen/voice recording detection.

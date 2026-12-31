@@ -33,11 +33,14 @@ class MainActivity : ComponentActivity() {
     private var autoCollapse by mutableStateOf(true)
     private var expandDelay by mutableIntStateOf(2)
     private var collapseDelay by mutableIntStateOf(5)
+    private var callAccess by mutableStateOf(false)
+    private val callPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> callAccess = granted; if (granted && overlayEnabled) Island.start(this) }
     private val overlaySettings = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { refreshPermission() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         refreshPermission()
+        callAccess = checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) == android.content.pm.PackageManager.PERMISSION_GRANTED
         val prefs = getSharedPreferences("island_settings", MODE_PRIVATE)
         overlayEnabled = prefs.getBoolean("overlay_enabled", false)
         autoExpand = prefs.getBoolean("auto_expand", true)
@@ -48,7 +51,8 @@ class MainActivity : ComponentActivity() {
             val scheme = if (isSystemInDarkTheme()) darkColorScheme(primary = Color(0xFF9CB0FF), secondary = Color(0xFFB8C4FF), surface = Color(0xFF11131A), surfaceContainer = Color(0xFF1B1E28))
                 else lightColorScheme(primary = Color(0xFF4059B8), secondary = Color(0xFF5969A8), surface = Color(0xFFF8F8FC), surfaceContainer = Color(0xFFEDEFF8))
             MaterialTheme(colorScheme = scheme) {
-                IslandHome(allowed = overlayAllowed, enabled = overlayEnabled,
+                IslandHome(allowed = overlayAllowed, enabled = overlayEnabled, callAccess = callAccess,
+                    onRequestCallAccess = { if (!callAccess) callPermission.launch(android.Manifest.permission.READ_PHONE_STATE) },
                     autoExpand = autoExpand, autoCollapse = autoCollapse,
                     expandDelay = expandDelay, collapseDelay = collapseDelay,
                     onAutoExpand = { autoExpand = it; prefs().edit().putBoolean("auto_expand", it).apply(); IslandDisplay.updateSettings(this, autoExpand, autoCollapse, expandDelay, collapseDelay) },
@@ -90,7 +94,7 @@ class MainActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun IslandHome(
-    allowed: Boolean, enabled: Boolean,
+    allowed: Boolean, enabled: Boolean, callAccess: Boolean, onRequestCallAccess: () -> Unit,
     autoExpand: Boolean, autoCollapse: Boolean,
     expandDelay: Int, collapseDelay: Int,
     onAutoExpand: (Boolean) -> Unit, onAutoCollapse: (Boolean) -> Unit,
@@ -162,6 +166,15 @@ private fun IslandHome(
                         Text("Notch style", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         Text("iPhone 13 style · Wide, straight capsule with rounded ends. Waterdrop style is not included.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                }
+            }
+            ElevatedCard(shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Phone call detection", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text(if (callAccess) "System call-state access enabled. VoIP calls use notification access when available." else "Detects cellular ringing and active calls. Island does not read phone numbers.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (!callAccess) Button(onClick = onRequestCallAccess) { Text("Allow") } else Icon(Icons.Rounded.CheckCircle, contentDescription = "Enabled", tint = Color(0xFF31966B))
                 }
             }
             ElevatedCard(shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {

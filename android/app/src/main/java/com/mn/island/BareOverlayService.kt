@@ -33,12 +33,18 @@ class BareOverlayService : Service() {
     }
     private var batteryReceiverRegistered = false
     private lateinit var eventMonitor: IslandSystemEventMonitor
+    private lateinit var advancedEventMonitor: IslandAdvancedEventMonitor
+    private lateinit var callStateMonitor: IslandCallStateMonitor
 
     override fun onCreate() {
         super.onCreate()
         startAsForeground()
         eventMonitor = IslandSystemEventMonitor(this)
         eventMonitor.start()
+        advancedEventMonitor = IslandAdvancedEventMonitor(this)
+        advancedEventMonitor.start()
+        callStateMonitor = IslandCallStateMonitor(this)
+        callStateMonitor.start()
         try {
             val filter = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
             val sticky = registerReceiver(batteryReceiver, filter)
@@ -55,6 +61,7 @@ class BareOverlayService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (::callStateMonitor.isInitialized) callStateMonitor.start()
         if (Settings.canDrawOverlays(this)) {
             if (overlay == null) attachOverlay()
         } else {
@@ -144,6 +151,8 @@ class BareOverlayService : Service() {
 
     override fun onDestroy() {
         if (::eventMonitor.isInitialized) eventMonitor.stop()
+        if (::advancedEventMonitor.isInitialized) advancedEventMonitor.stop()
+        if (::callStateMonitor.isInitialized) callStateMonitor.stop()
         if (batteryReceiverRegistered) {
             try { unregisterReceiver(batteryReceiver) } catch (_: Exception) { }
             batteryReceiverRegistered = false
