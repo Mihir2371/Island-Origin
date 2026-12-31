@@ -63,7 +63,7 @@ class MainActivity : ComponentActivity() {
         if (!Settings.canDrawOverlays(this)) { requestOverlayPermission(); return }
         Island.size(250, 42)
         Island.position(8)
-        Island.drawPill(250, 42, 21f, android.graphics.Color.BLACK)
+        Island.drawIPhone13Notch(250, 42, 21f, android.graphics.Color.BLACK)
         Island.start(this)
     }
 }
@@ -90,7 +90,7 @@ private fun IslandHome(allowed: Boolean, enabled: Boolean, onEnable: () -> Unit,
                             Box(Modifier.width(25.dp).height(4.dp).clip(RoundedCornerShape(4.dp)).background(Color.DarkGray))
                         }
                     }
-                    Text("ISLAND PREVIEW", style = MaterialTheme.typography.labelMedium, letterSpacing = 1.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("IPHONE 13-STYLE NOTCH", style = MaterialTheme.typography.labelMedium, letterSpacing = 1.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             ElevatedCard(shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
@@ -126,8 +126,8 @@ private fun IslandHome(allowed: Boolean, enabled: Boolean, onEnable: () -> Unit,
                     Icon(Icons.Rounded.Tune, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.width(12.dp))
                     Column {
-                        Text("More customisation", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                        Text("Position, size and live activity controls are coming next.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Notch style", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text("iPhone 13 style · Wide, straight capsule with rounded ends. Waterdrop style is not included.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }

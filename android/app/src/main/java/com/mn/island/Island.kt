@@ -72,50 +72,17 @@ object Island {
     }
 
     /**
-     * Draws an iPhone-13-inspired waterdrop silhouette: a rounded capsule
-     * with a short, centered tapered extension on its lower edge.
+     * Draws the iPhone 13-style notch: a wide, straight capsule with rounded ends.
+     * There is no lower waterdrop extension.
      */
     @JvmStatic
-    fun drawWaterdropNotch(
+    fun drawIPhone13Notch(
         widthPx: Int,
         heightPx: Int,
         radiusPx: Float,
-        tailWidthPx: Float,
-        tailHeightPx: Float,
         color: Int
     ) {
-        require(widthPx > 0 && heightPx > 0) { "Overlay dimensions must be positive." }
-        require(tailWidthPx >= 0f && tailHeightPx >= 0f) { "Tail dimensions cannot be negative." }
-        size(widthPx, heightPx)
-        draw { canvas ->
-            val w = widthPx.toFloat()
-            val h = heightPx.toFloat()
-            val r = radiusPx.coerceIn(0f, minOf(w, h) / 2f)
-            val tw = tailWidthPx.coerceIn(0f, w / 2f)
-            val th = tailHeightPx.coerceIn(0f, h / 2f)
-            val cx = w / 2f
-            val bottom = h - th
-            val path = Path().apply {
-                moveTo(r, 0f)
-                lineTo(w - r, 0f)
-                quadTo(w, 0f, w, r)
-                lineTo(w, bottom - r)
-                quadTo(w, bottom, w - r, bottom)
-                lineTo(cx + tw / 2f, bottom)
-                cubicTo(cx + tw / 2f, bottom + th * 0.55f,
-                    cx + tw * 0.22f, h, cx, h)
-                cubicTo(cx - tw * 0.22f, h,
-                    cx - tw / 2f, bottom + th * 0.55f,
-                    cx - tw / 2f, bottom)
-                lineTo(r, bottom)
-                quadTo(0f, bottom, 0f, bottom - r)
-                lineTo(0f, r)
-                quadTo(0f, 0f, r, 0f)
-                close()
-            }
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
-            canvas.drawPath(path, paint)
-        }
+        drawPill(widthPx, heightPx, radiusPx, color)
     }
 
     internal fun attach(service: BareOverlayService, view: BareCanvasView) {
