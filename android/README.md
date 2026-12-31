@@ -116,3 +116,29 @@ display rendering, the full trigger/event catalogue, richer filter operators,
 system/media/notification controls, and Google Clock integration still need
 implementation and device testing. Notification access and overlay access
 are separately granted by the user in Android Settings.
+
+
+## Module runtime coverage
+
+Trigger filters accept direct equality values or operator objects:
+`eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `contains`, `exists`, and `in`.
+Triggers currently dispatched by the app include notification posted/removed,
+battery charging started/stopped, battery low/okay/changed, screen on/off,
+airplane mode, Wi-Fi state, Bluetooth radio state, network connectivity,
+USB attach/detach, headset connection, ringer mode, package install/remove/
+update, media notification changes, call notifications, and best-effort timer/
+stopwatch notifications from clock apps.
+
+Supported action operations currently include application.open, url.open,
+settings.open, settings.wifi, settings.bluetooth, settings.notification_access,
+notification.open, media.play/pause/next/previous/toggle, island.expand/
+collapse/dismiss, and Island-owned timer and stopwatch start/pause/resume/
+reset/stop. Operations execute in order and stop at the first failure.
+
+Display handling currently renders a lightweight text pill for matching
+modules. Built-in display types use title/message/subtitle component bindings;
+`{{field}}` values are read from the event payload. The renderer supports a
+compact pill and a larger expanded text state. This is a foundation, not yet
+the complete visual component library: custom images, waveforms, progress
+visualizations, button layouts, and state-specific custom component trees
+remain to be implemented.

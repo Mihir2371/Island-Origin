@@ -14,6 +14,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
+@OptIn(ExperimentalMaterial3Api::class)
 class PackManagerActivity : ComponentActivity() {
     private var packs by mutableStateOf<List<InstalledPack>>(emptyList())
     private var logs by mutableStateOf<List<String>>(emptyList())
