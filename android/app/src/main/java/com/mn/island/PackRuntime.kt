@@ -147,20 +147,86 @@ object IslandTimers {
 }
 
 object IslandDisplay {
-    @Volatile private var expanded=false;@Volatile private var visible=false
-    @Volatile private var title="";@Volatile private var body=""
-    fun setExpanded(v:Boolean){expanded=v}
-    fun dismiss(){visible=false}
-    fun show(c:Context,m:ModuleDefinition,data:JSONObject){val d=m.display;val comps=d.optJSONObject("components")
-        fun resolve(k:String):String{val raw=comps?.optString(k,"").orEmpty();val key=Regex("\\{\\{([^}]+)}}").find(raw)?.groupValues?.getOrNull(1);return if(key==null)raw else data.opt(key)?.toString().orEmpty()}
-        title=resolve("title").ifBlank{m.name};body=resolve("message").ifBlank{resolve("subtitle")};visible=true
-        val h=if(expanded)76 else 42;Island.size(if(expanded)300 else 250,h)
-        Island.draw{canvas->if(!visible)return@draw
-            val density=c.resources.displayMetrics.density;val p=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-            p.color=android.graphics.Color.BLACK;canvas.drawRoundRect(0f,0f,canvas.width.toFloat(),canvas.height.toFloat(),20f*density,20f*density,p)
-            p.color=android.graphics.Color.WHITE;p.textSize=12f*density;p.typeface=android.graphics.Typeface.DEFAULT_BOLD
-            canvas.drawText(title.take(34),14f*density,24f*density,p)
-            if(expanded&&body.isNotBlank()){p.textSize=10f*density;p.typeface=android.graphics.Typeface.DEFAULT;canvas.drawText(body.take(60),14f*density,48f*density,p)}
+    enum class State { COLLAPSED, COMPACT, EXPANDED }
+    @Volatile private var state = State.COLLAPSED
+    @Volatile private var visible = false
+    @Volatile private var title = ""
+    @Volatile private var body = ""
+    @Volatile private var autoExpand = true
+    @Volatile private var autoCollapse = true
+    @Volatile private var expandDelayMs = 2000L
+    @Volatile private var collapseDelayMs = 5000L
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var collapseTask: Runnable? = null
+    private var expandTask: Runnable? = null
+    @Volatile private var appContext: Context? = null
+
+    fun updateSettings(c: Context, expand: Boolean, collapse: Boolean, expandSeconds: Int, collapseSeconds: Int) {
+        appContext = c.applicationContext
+        autoExpand = expand; autoCollapse = collapse
+        expandDelayMs = expandSeconds.coerceIn(1, 10) * 1000L
+        collapseDelayMs = collapseSeconds.coerceIn(1, 10) * 1000L
+        if (!autoExpand) { expandTask?.let(handler::removeCallbacks); expandTask = null }
+        if (!autoCollapse) { collapseTask?.let(handler::removeCallbacks); collapseTask = null }
+    }
+    fun setExpanded(v: Boolean) = setState(if (v) State.EXPANDED else State.COLLAPSED)
+    fun setState(next: State) {
+        state = next; redraw()
+        if (next != State.COLLAPSED && autoCollapse) scheduleCollapse()
+    }
+    fun dismiss() { visible = false; cancelTasks(); redraw() }
+    private fun cancelTasks() {
+        expandTask?.let(handler::removeCallbacks); expandTask = null
+        collapseTask?.let(handler::removeCallbacks); collapseTask = null
+    }
+    private fun scheduleCollapse() {
+        collapseTask?.let(handler::removeCallbacks)
+        val task = Runnable { if (visible) setState(State.COLLAPSED) }
+        collapseTask = task; handler.postDelayed(task, collapseDelayMs)
+    }
+    fun show(c: Context, m: ModuleDefinition, data: JSONObject) {
+        appContext = c.applicationContext
+        val prefs = c.getSharedPreferences("island_settings", Context.MODE_PRIVATE)
+        autoExpand = prefs.getBoolean("auto_expand", true)
+        autoCollapse = prefs.getBoolean("auto_collapse", true)
+        expandDelayMs = prefs.getInt("expand_delay", 2).coerceIn(1, 10) * 1000L
+        collapseDelayMs = prefs.getInt("collapse_delay", 5).coerceIn(1, 10) * 1000L
+        val comps = m.display.optJSONObject("components")
+        fun resolve(key: String): String {
+            val raw = comps?.optString(key, "").orEmpty()
+            val match = Regex("\\{\\{([^}]+)}}").find(raw)?.groupValues?.getOrNull(1)
+            return if (match == null) raw else data.opt(match)?.toString().orEmpty()
+        }
+        title = resolve("title").ifBlank { m.name }
+        body = resolve("message").ifBlank { resolve("subtitle") }
+        visible = true; state = State.COMPACT; cancelTasks(); redraw()
+        if (autoExpand) {
+            val task = Runnable { if (visible) setState(State.EXPANDED) }
+            expandTask = task; handler.postDelayed(task, expandDelayMs)
+        }
+        if (autoCollapse) scheduleCollapse()
+    }
+    private fun redraw() {
+        val c = appContext ?: return
+        if (!visible) { Island.draw { }; Island.size(1, 1); return }
+        val density = c.resources.displayMetrics.density
+        val w = when (state) { State.COLLAPSED -> 164; State.COMPACT -> 250; State.EXPANDED -> 300 }
+        val h = when (state) { State.COLLAPSED -> 32; State.COMPACT -> 42; State.EXPANDED -> 76 }
+        Island.size((w * density).toInt(), (h * density).toInt())
+        Island.draw { canvas ->
+            if (!visible) return@draw
+            val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            p.color = android.graphics.Color.BLACK
+            val radius = if (state == State.COLLAPSED) 16f else 22f
+            canvas.drawRoundRect(0f, 0f, canvas.width.toFloat(), canvas.height.toFloat(), radius * density, radius * density, p)
+            p.color = android.graphics.Color.WHITE
+            p.textSize = (if (state == State.COLLAPSED) 10f else 12f) * density
+            p.typeface = android.graphics.Typeface.DEFAULT_BOLD
+            canvas.drawText(title.take(if (state == State.COLLAPSED) 16 else 34), 14f * density, (if (state == State.COLLAPSED) 21f else 24f) * density, p)
+            if (state == State.EXPANDED && body.isNotBlank()) {
+                p.textSize = 10f * density; p.typeface = android.graphics.Typeface.DEFAULT
+                canvas.drawText(body.take(60), 14f * density, 49f * density, p)
+            }
         }
     }
 }
