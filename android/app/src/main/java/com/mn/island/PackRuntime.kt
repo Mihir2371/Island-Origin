@@ -147,86 +147,34 @@ object IslandTimers {
 }
 
 object IslandDisplay {
-    enum class State { COLLAPSED, COMPACT, EXPANDED }
-    @Volatile private var state = State.COLLAPSED
-    @Volatile private var visible = false
-    @Volatile private var title = ""
-    @Volatile private var body = ""
-    @Volatile private var autoExpand = true
-    @Volatile private var autoCollapse = true
-    @Volatile private var expandDelayMs = 2000L
-    @Volatile private var collapseDelayMs = 5000L
-    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
-    private var collapseTask: Runnable? = null
-    private var expandTask: Runnable? = null
-    @Volatile private var appContext: Context? = null
-
-    fun updateSettings(c: Context, expand: Boolean, collapse: Boolean, expandSeconds: Int, collapseSeconds: Int) {
-        appContext = c.applicationContext
-        autoExpand = expand; autoCollapse = collapse
-        expandDelayMs = expandSeconds.coerceIn(1, 10) * 1000L
-        collapseDelayMs = collapseSeconds.coerceIn(1, 10) * 1000L
-        if (!autoExpand) { expandTask?.let(handler::removeCallbacks); expandTask = null }
-        if (!autoCollapse) { collapseTask?.let(handler::removeCallbacks); collapseTask = null }
-    }
-    fun setExpanded(v: Boolean) = setState(if (v) State.EXPANDED else State.COLLAPSED)
-    fun setState(next: State) {
-        state = next; redraw()
-        if (next != State.COLLAPSED && autoCollapse) scheduleCollapse()
-    }
-    fun dismiss() { visible = false; cancelTasks(); redraw() }
-    private fun cancelTasks() {
-        expandTask?.let(handler::removeCallbacks); expandTask = null
-        collapseTask?.let(handler::removeCallbacks); collapseTask = null
-    }
-    private fun scheduleCollapse() {
-        collapseTask?.let(handler::removeCallbacks)
-        val task = Runnable { if (visible) setState(State.COLLAPSED) }
-        collapseTask = task; handler.postDelayed(task, collapseDelayMs)
-    }
-    fun show(c: Context, m: ModuleDefinition, data: JSONObject) {
-        appContext = c.applicationContext
-        val prefs = c.getSharedPreferences("island_settings", Context.MODE_PRIVATE)
-        autoExpand = prefs.getBoolean("auto_expand", true)
-        autoCollapse = prefs.getBoolean("auto_collapse", true)
-        expandDelayMs = prefs.getInt("expand_delay", 2).coerceIn(1, 10) * 1000L
-        collapseDelayMs = prefs.getInt("collapse_delay", 5).coerceIn(1, 10) * 1000L
-        val comps = m.display.optJSONObject("components")
-        fun resolve(key: String): String {
-            val raw = comps?.optString(key, "").orEmpty()
-            val match = Regex("\\{\\{([^}]+)}}").find(raw)?.groupValues?.getOrNull(1)
-            return if (match == null) raw else data.opt(match)?.toString().orEmpty()
-        }
-        title = resolve("title").ifBlank { m.name }
-        body = resolve("message").ifBlank { resolve("subtitle") }
-        visible = true; state = State.COMPACT; cancelTasks(); redraw()
-        if (autoExpand) {
-            val task = Runnable { if (visible) setState(State.EXPANDED) }
-            expandTask = task; handler.postDelayed(task, expandDelayMs)
-        }
-        if (autoCollapse) scheduleCollapse()
-    }
-    private fun redraw() {
-        val c = appContext ?: return
-        if (!visible) { Island.draw { }; Island.size(1, 1); return }
-        val density = c.resources.displayMetrics.density
-        val w = when (state) { State.COLLAPSED -> 164; State.COMPACT -> 250; State.EXPANDED -> 300 }
-        val h = when (state) { State.COLLAPSED -> 32; State.COMPACT -> 42; State.EXPANDED -> 76 }
-        Island.size((w * density).toInt(), (h * density).toInt())
-        Island.draw { canvas ->
-            if (!visible) return@draw
-            val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
-            p.color = android.graphics.Color.BLACK
-            val radius = if (state == State.COLLAPSED) 16f else 22f
-            canvas.drawRoundRect(0f, 0f, canvas.width.toFloat(), canvas.height.toFloat(), radius * density, radius * density, p)
-            p.color = android.graphics.Color.WHITE
-            p.textSize = (if (state == State.COLLAPSED) 10f else 12f) * density
-            p.typeface = android.graphics.Typeface.DEFAULT_BOLD
-            canvas.drawText(title.take(if (state == State.COLLAPSED) 16 else 34), 14f * density, (if (state == State.COLLAPSED) 21f else 24f) * density, p)
-            if (state == State.EXPANDED && body.isNotBlank()) {
-                p.textSize = 10f * density; p.typeface = android.graphics.Typeface.DEFAULT
-                canvas.drawText(body.take(60), 14f * density, 49f * density, p)
-            }
-        }
-    }
+ enum class State { COLLAPSED, COMPACT, EXPANDED }
+ @Volatile private var state=State.COLLAPSED
+ @Volatile private var visible=false
+ @Volatile private var title=""
+ @Volatile private var body=""
+ @Volatile private var kind="notification"
+ @Volatile private var values=JSONObject()
+ @Volatile private var definition=JSONObject()
+ @Volatile private var autoExpand=true
+ @Volatile private var autoCollapse=true
+ @Volatile private var expandMs=2000L
+ @Volatile private var collapseMs=5000L
+ private val handler=android.os.Handler(android.os.Looper.getMainLooper())
+ private var expandTask:Runnable?=null
+ private var collapseTask:Runnable?=null
+ private var token=0
+ @Volatile private var context:Context?=null
+ private val animator by lazy{android.animation.ValueAnimator.ofFloat(0f,1f).apply{duration=200;addUpdateListener{redraw(it.animatedValue as Float)}}}
+ fun updateSettings(c:Context,e:Boolean,k:Boolean,es:Int,cs:Int){context=c.applicationContext;autoExpand=e;autoCollapse=k;expandMs=es.coerceIn(1,10)*1000L;collapseMs=cs.coerceIn(1,10)*1000L;if(!e){expandTask?.let(handler::removeCallbacks);expandTask=null};if(!k){collapseTask?.let(handler::removeCallbacks);collapseTask=null}}
+ fun setExpanded(v:Boolean)=setState(if(v)State.EXPANDED else State.COLLAPSED)
+ fun setState(s:State){if(state==s)return;state=s;animate();if(s!=State.COLLAPSED&&autoCollapse)scheduleCollapse()}
+ fun dismiss(){visible=false;token++;cancel();animate()}
+ private fun cancel(){expandTask?.let(handler::removeCallbacks);collapseTask?.let(handler::removeCallbacks);expandTask=null;collapseTask=null}
+ private fun animate(){try{animator.cancel();animator.start()}catch(_:Exception){redraw(1f)}}
+ private fun scheduleCollapse(){collapseTask?.let(handler::removeCallbacks);val id=token;val task=Runnable{if(visible&&id==token)setState(State.COLLAPSED)};collapseTask=task;handler.postDelayed(task,collapseMs)}
+ fun show(c:Context,m:ModuleDefinition,v:JSONObject){context=c.applicationContext;val p=c.getSharedPreferences("island_settings",Context.MODE_PRIVATE);autoExpand=p.getBoolean("auto_expand",true);autoCollapse=p.getBoolean("auto_collapse",true);expandMs=p.getInt("expand_delay",2).coerceIn(1,10)*1000L;collapseMs=p.getInt("collapse_delay",5).coerceIn(1,10)*1000L;token++;cancel();values=JSONObject(v.toString());definition=JSONObject(m.display.toString());kind=definition.optString("type","notification");val cpt=definition.optJSONObject("components");fun get(k:String):String{val raw=cpt?.optString(k,"").orEmpty();val mt=Regex("\\{\\{([^}]+)}}").find(raw)?:return raw;return values.opt(mt.groupValues[1])?.toString().orEmpty()};title=get("title").ifBlank{m.name};body=get("message").ifBlank{get("subtitle")};visible=true;state=State.COMPACT;animate();if(autoExpand){val id=token;val t=Runnable{if(visible&&id==token)setState(State.EXPANDED)};expandTask=t;handler.postDelayed(t,expandMs)};if(autoCollapse)scheduleCollapse()}
+ private fun valOf(k:String):String=values.opt(k)?.toString().orEmpty()
+ private fun drawText(c:android.graphics.Canvas,p:android.graphics.Paint,s:String,x:Float,y:Float,max:Float){if(s.isBlank())return;var t=s;while(t.isNotEmpty()&&p.measureText(t)>max)t=t.dropLast(1);c.drawText(t,x,y,p)}
+ private fun components(c:android.graphics.Canvas,p:android.graphics.Paint,a:org.json.JSONArray,d:Float,w:Float){var y=0f;for(i in 0 until a.length()){val o=a.optJSONObject(i)?:continue;val t=o.optString("type","text");val raw=o.optString("value",o.optString("text",""));val mt=Regex("\\{\\{([^}]+)}}").find(raw);val s=if(mt==null)raw else values.opt(mt.groupValues[1])?.toString().orEmpty();p.color=android.graphics.Color.WHITE;p.textSize=o.optDouble("size",12.0).toFloat()*d;when(t){"text","title","label"->{drawText(c,p,s,14*d,48*d+y,w-28*d);y+=p.textSize+5*d};"divider"->{p.color=0x55ffffff;c.drawLine(14*d,48*d+y,w-14*d,48*d+y,p);y+=8*d};"spacer"->y+=o.optDouble("height",8.0).toFloat()*d;"progress","progress_bar"->{val n=values.optDouble(o.optString("field","progress"),o.optDouble("value",0.0)).coerceIn(0.0,100.0);p.color=0xff454955.toInt();c.drawRoundRect(14*d,48*d+y,w-14*d,54*d+y,3*d,3*d,p);p.color=0xff91a9ff.toInt();c.drawRoundRect(14*d,48*d+y,(14+(w/d-28)*n/100).toFloat()*d,54*d+y,3*d,3*d,p);y+=16*d};"waveform"->{p.color=0xffff5555.toInt();for(j in 0..23){val x=14*d+j*4*d;val h=(4+j*7%12)*d;c.drawRoundRect(x,48*d+y-h/2,x+2*d,48*d+y+h/2,d,d,p)};y+=20*d};"image","icon"->{p.color=0xff788bc8.toInt();c.drawCircle(24*d,54*d+y,9*d,p);y+=22*d};"button"->{p.color=0xff394b82.toInt();c.drawRoundRect(14*d,36*d+y,w-14*d,58*d+y,8*d,8*d,p);p.color=android.graphics.Color.WHITE;drawText(c,p,s,22*d,51*d+y,w-44*d);y+=27*d};"group","row","column"->{val children=o.optJSONArray("children");if(children!=null)components(c,p,children,d,w)}}}}
+ private fun redraw(scale:Float=1f){val c=context?:return;if(!visible){Island.size(1,1);Island.draw{};return};val d=c.resources.displayMetrics.density;val w=when(state){State.COLLAPSED->164;State.COMPACT->250;State.EXPANDED->300};val custom=definition.optJSONObject("states")?.optJSONObject("expanded");val h=when(state){State.COLLAPSED->32;State.COMPACT->46;State.EXPANDED->if(kind=="custom")custom?.optInt("height",112)?:112 else when(kind){"notification"->104;"media"->116;"progress"->94;"live_activity"->108;"status"->86;else->96}};Island.size((w*d).toInt(),(h*d).toInt());Island.draw{canvas->if(!visible)return@draw;val p=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);val ww=canvas.width.toFloat();p.color=android.graphics.Color.BLACK;canvas.drawRoundRect(0f,0f,ww,canvas.height.toFloat(),22*d,22*d,p);p.color=0x22ffffff;p.style=android.graphics.Paint.Style.STROKE;p.strokeWidth=d;canvas.drawRoundRect(.5f,.5f,ww-.5f,canvas.height-.5f,22*d,22*d,p);p.style=android.graphics.Paint.Style.FILL;p.color=android.graphics.Color.WHITE;p.textSize=(if(state==State.COLLAPSED)10 else 12)*d;p.typeface=android.graphics.Typeface.DEFAULT_BOLD;drawText(canvas,p,title,14*d,21*d,ww-28*d);if(state!=State.COLLAPSED){p.typeface=android.graphics.Typeface.DEFAULT;p.textSize=10*d;p.color=0xffc8cad2.toInt();when(kind){"media"->{drawText(canvas,p,valOf("artist").ifBlank{body},14*d,40*d,ww-28*d);p.color=0xff8da6ff.toInt();canvas.drawCircle(ww-25*d,25*d,9*d,p);p.color=android.graphics.Color.WHITE;drawText(canvas,p,"▶",ww-29*d,29*d,12*d);if(state==State.EXPANDED)drawText(canvas,p,"Previous       Play / Pause       Next",14*d,78*d,ww-28*d)};"progress"->{drawText(canvas,p,body,14*d,40*d,ww-28*d);val n=values.optDouble("progress",values.optDouble("percent",0.0)).coerceIn(0.0,100.0);p.color=0xff454955.toInt();canvas.drawRoundRect(14*d,51*d,ww-14*d,57*d,3*d,3*d,p);p.color=0xff8da6ff.toInt();canvas.drawRoundRect(14*d,51*d,(14+(w-28)*n/100).toFloat()*d,57*d,3*d,3*d,p);if(state==State.EXPANDED)drawText(canvas,p,n.toInt().toString()+"%",14*d,77*d,ww-28*d)};"live_activity"->{drawText(canvas,p,body,14*d,40*d,ww-28*d);if(state==State.EXPANDED){drawText(canvas,p,valOf("detail"),14*d,62*d,ww-28*d);drawText(canvas,p,valOf("status"),14*d,83*d,ww-28*d)}};"status"->{drawText(canvas,p,body.ifBlank{valOf("state")},14*d,40*d,ww-28*d);if(state==State.EXPANDED)drawText(canvas,p,valOf("detail"),14*d,62*d,ww-28*d)};"custom"->{val sn=if(state==State.EXPANDED)"expanded" else "compact";val a=definition.optJSONObject("states")?.optJSONObject(sn)?.optJSONArray("components");if(a!=null)components(canvas,p,a,d,ww)else drawText(canvas,p,body,14*d,42*d,ww-28*d)};else->{drawText(canvas,p,body,14*d,42*d,ww-28*d);if(state==State.EXPANDED){drawText(canvas,p,valOf("timestamp"),14*d,64*d,ww-28*d);drawText(canvas,p,valOf("package"),14*d,84*d,ww-28*d)}}}}}}
 }

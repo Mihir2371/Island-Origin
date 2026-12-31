@@ -43,5 +43,5 @@ Actions contain a non-empty `operations` array executed sequentially. Stop on fi
 ## Permissions
 Overlay permission shows the Island. Notification listener access enables notifications/VoIP/media/clock events. Optional runtime phone-state permission enables cellular call-state events; no READ_CALL_LOG or phone number collection. Other event sources use public Android APIs where available and remain OEM-dependent.
 
-## Remaining implementation work
+## Native implementation status\n- Compose compiler plugin, Compose UI, Material3, icons and activity-compose have been removed. Main settings and pack manager are Android framework Views.\n- Overlay is a custom Android Canvas View, with native Android event monitors and phone-state permission.\n- The renderer currently supports compact/collapsed/expanded text-first layouts; richer per-type layouts and declarative component schema are not yet implemented.\n- Recording, download, navigation and delivery events require OEM signals or source-app notifications; Android has no universal public cross-app API for all of them.\n
 Complete component schema validation, rich renderer for all display types/states, custom declarative layouts, MediaSession integration, reliable app-specific progress/live-activity sources, and OEM-specific screen/voice recording detection.
