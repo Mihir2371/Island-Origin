@@ -296,18 +296,48 @@ Topics to settle later:
 - Accessibility labels and fallback behaviour for missing content.
 
 ============================================================
-6. ACTIONS (NOT YET DECIDED)
+6. ACTIONS (STRUCTURE AGREED; OPERATION CATALOG OPEN)
 ============================================================
 
-The module skeleton includes an actions section, but the schema is not
-finalized.
+- Each module has an actions object containing named action definitions.
+- A named action contains an "operations" array.
+- Each array entry describes one declarative operation with a supported
+  operation type and any required parameters.
+- Operations execute sequentially, in array order.
+- An action may contain one or more operations; an empty operations array
+  is invalid.
+- Display components or other supported interaction points can reference
+  a named action by its action ID.
+- Operations are restricted to an explicit Island allowlist. No arbitrary
+  scripts, code execution, or unrestricted shell commands.
 
-Potential direction:
-- Actions are declarative references to a restricted allowlist of Island
-  operations.
-- Display components may refer to named actions.
-- No arbitrary code execution.
-- Exact action types, permissions, and invocation rules remain open.
+FAILURE HANDLING (AGREED)
+- If an operation fails, stop executing that action immediately.
+- Do not execute any subsequent operations in that action.
+- Return/report a failure reason.
+- Record the failure in Island's app/module logs, identifying the module,
+  action ID, and the exact operation position (array index / operation
+  number) that failed, along with the failure reason.
+- Prefer reporting the operation's JSON source line as well when available;
+  the operation index must remain available even if source line tracking
+  is unavailable (for example, after JSON normalization).
+
+POTENTIAL OPERATION CATEGORIES (INITIAL IDEAS; NOT FINAL)
+- application: open an app or supported activity.
+- notification: open, dismiss, or reply where Android permits.
+- media: play, pause, next, previous.
+- system: supported system controls/settings.
+- navigation: open a map or destination.
+- url: open a web link.
+- island: expand, collapse, dismiss.
+- timer: start, pause, resume, reset, stop.
+- stopwatch: start, pause, resume, reset, stop.
+
+Exact operation names, parameters, permissions, confirmation rules, and
+external-app integration support remain to be designed. Timer and
+stopwatch operations may target Island-owned timers/stopwatches; external
+apps such as Google Clock must only be supported where a verified
+integration interface exists.
 
 ============================================================
 7. ASSETS (PACKAGE DIRECTION AGREED; FULL RULES OPEN)
