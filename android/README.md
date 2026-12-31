@@ -73,3 +73,46 @@ The parser enforces archive, entry-count, JSON-size, and unpacked-size limits;
 rejects unsafe ZIP paths and duplicate entries; skips invalid individual
 modules when other valid modules remain; and reports warnings. It reads assets
 as paths only, rather than decoding or retaining image bytes in memory.
+
+
+## Module pack manager and runtime (initial implementation)
+
+Open **Manage module packs** from the Island home screen to import ZIP packs,
+inspect installed modules, enable/disable individual modules, remove packs,
+grant Android notification-listener access, and inspect recent module logs.
+
+The runtime currently detects:
+- `notification.posted` and `notification.removed` through Android's
+  user-granted Notification Listener access.
+- `battery.changed` while the Island overlay foreground service is running.
+
+A trigger uses an `event` string, optional equality-based `filter` object,
+and optional `action` ID. When it matches, the named action runs.
+
+Actions use the agreed sequential format:
+
+```json
+{
+  "actions": {
+    "open_music": {
+      "operations": [
+        { "type": "application.open", "package": "com.spotify.music" },
+        { "type": "url.open", "url": "https://open.spotify.com" }
+      ]
+    }
+  }
+}
+```
+
+Implemented safe operation types in this first runtime:
+- `application.open`: opens an installed app by package name.
+- `url.open`: opens HTTP(S) links only.
+
+Execution stops at the first failure and logs the module, action, operation
+number, and failure reason. Unsupported operation types fail closed.
+
+This is an initial working runtime, not the complete final schema. Custom
+display rendering, the full trigger/event catalogue, richer filter operators,
+system/media/notification controls, and Google Clock integration still need
+implementation and device testing. Notification access and overlay access
+are separately granted by the user in Android Settings.

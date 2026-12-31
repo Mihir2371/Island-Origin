@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
 
 class MainActivity : ComponentActivity() {
     private var overlayAllowed by mutableStateOf(false)
@@ -72,6 +73,7 @@ class MainActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun IslandHome(allowed: Boolean, enabled: Boolean, onEnable: () -> Unit, onToggle: (Boolean) -> Unit) {
+    val context = LocalContext.current
     Scaffold(topBar = {
         CenterAlignedTopAppBar(title = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -84,6 +86,11 @@ private fun IslandHome(allowed: Boolean, enabled: Boolean, onEnable: () -> Unit,
             Spacer(Modifier.height(5.dp))
             Text("Your screen, elevated.", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             Text("A clean floating island for your Android experience.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            OutlinedButton(onClick = { context.startActivity(Intent(context, PackManagerActivity::class.java)) }, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Rounded.Extension, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("Manage module packs")
+            }
             Box(Modifier.fillMaxWidth().height(174.dp).clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.surfaceContainer), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(15.dp)) {
                     Box(Modifier.width(174.dp).height(42.dp).clip(RoundedCornerShape(24.dp)).background(Color.Black), contentAlignment = Alignment.Center) {

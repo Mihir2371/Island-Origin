@@ -6,6 +6,8 @@ import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
 import android.graphics.PixelFormat
 import android.os.Build
 import android.os.IBinder
@@ -17,10 +19,31 @@ class BareOverlayService : Service() {
     private var windowManager: WindowManager? = null
     private var overlay: BareCanvasView? = null
     private var layoutParams: WindowManager.LayoutParams? = null
+    private val batteryReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val level = intent.getIntExtra("level", -1)
+            val scale = intent.getIntExtra("scale", 100).coerceAtLeast(1)
+            val values = org.json.JSONObject().apply {
+                put("level", if (level >= 0) level * 100 / scale else -1)
+                put("isCharging", intent.getIntExtra("status", -1) == 2 || intent.getIntExtra("status", -1) == 5)
+                put("status", intent.getIntExtra("status", -1))
+            }
+            PackRuntime.dispatch(context, "battery.changed", values)
+        }
+    }
+    private var batteryReceiverRegistered = false
 
     override fun onCreate() {
         super.onCreate()
         startAsForeground()
+        try {
+            val filter = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
+            val sticky = registerReceiver(batteryReceiver, filter)
+            batteryReceiverRegistered = true
+            sticky?.let { batteryReceiver.onReceive(this, it) }
+        } catch (e: Exception) {
+            ModuleLog.write(this, "Battery trigger listener unavailable: " + e.message)
+        }
         if (Settings.canDrawOverlays(this)) {
             attachOverlay()
         } else {
@@ -117,6 +140,10 @@ class BareOverlayService : Service() {
     }
 
     override fun onDestroy() {
+        if (batteryReceiverRegistered) {
+            try { unregisterReceiver(batteryReceiver) } catch (_: Exception) { }
+            batteryReceiverRegistered = false
+        }
         detachOverlay()
         stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()
