@@ -26,16 +26,20 @@ import androidx.compose.ui.unit.sp
 
 class MainActivity : ComponentActivity() {
     private var overlayAllowed by mutableStateOf(false)
+    private var overlayEnabled by mutableStateOf(false)
     private val overlaySettings = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { refreshPermission() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         refreshPermission()
+        overlayEnabled = getSharedPreferences("island_settings", MODE_PRIVATE).getBoolean("overlay_enabled", false)
         setContent {
             val scheme = if (isSystemInDarkTheme()) darkColorScheme(primary = Color(0xFF9CB0FF), secondary = Color(0xFFB8C4FF), surface = Color(0xFF11131A), surfaceContainer = Color(0xFF1B1E28))
                 else lightColorScheme(primary = Color(0xFF4059B8), secondary = Color(0xFF5969A8), surface = Color(0xFFF8F8FC), surfaceContainer = Color(0xFFEDEFF8))
             MaterialTheme(colorScheme = scheme) {
-                IslandHome(allowed = overlayAllowed, onEnable = { requestOverlayPermission() }, onToggle = { enabled ->
+                IslandHome(allowed = overlayAllowed, enabled = overlayEnabled, onEnable = { requestOverlayPermission() }, onToggle = { enabled ->
+                    overlayEnabled = enabled
+                    getSharedPreferences("island_settings", MODE_PRIVATE).edit().putBoolean("overlay_enabled", enabled).apply()
                     if (enabled) startIsland() else Island.stop(this)
                     refreshPermission()
                 })
@@ -46,7 +50,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         refreshPermission()
-        if (overlayAllowed) startIsland()
+        if (overlayAllowed && overlayEnabled) startIsland()
     }
 
     private fun refreshPermission() { overlayAllowed = Settings.canDrawOverlays(this) }
@@ -65,8 +69,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun IslandHome(allowed: Boolean, onEnable: () -> Unit, onToggle: (Boolean) -> Unit) {
-    var islandOn by remember(allowed) { mutableStateOf(allowed) }
+private fun IslandHome(allowed: Boolean, enabled: Boolean, onEnable: () -> Unit, onToggle: (Boolean) -> Unit) {
     Scaffold(topBar = {
         CenterAlignedTopAppBar(title = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -97,10 +100,10 @@ private fun IslandHome(allowed: Boolean, onEnable: () -> Unit, onToggle: (Boolea
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text("Floating island", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                            Text(if (allowed && islandOn) "Running on top of your apps" else "Show the pill overlay", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(if (allowed && enabled) "Running on top of your apps" else "Show the pill overlay", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Switch(checked = allowed && islandOn, onCheckedChange = {
-                            if (!allowed) onEnable() else { islandOn = it; onToggle(it) }
+                        Switch(checked = allowed && enabled, onCheckedChange = {
+                            if (!allowed) onEnable() else onToggle(it)
                         })
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
