@@ -1,0 +1,294 @@
+ISLAND MODULE SYSTEM — WORKING PLAN
+Status: Temporary planning document; specification is not final.
+Repository: Mihir2371/Island-Origin
+Branch: main
+
+============================================================
+1. PACKAGE / IMPORT FORMAT (AGREED)
+============================================================
+
+A creator distributes one ZIP package containing multiple modules and
+shared assets:
+
+Main-Pack.zip/
+  index.json
+  modules/
+    notifications.json
+    battery.json
+    media.json
+    connectivity.json
+  assets/
+    appicon.png
+    icons/
+    images/
+    animations/
+
+- index.json is at the ZIP root and is required.
+- modules/ contains the individual module JSON files.
+- assets/ contains shared assets used by any module in the pack.
+- The ZIP is imported as one pack.
+- index.json lists the modules included in the pack and their paths.
+- Module files reference shared assets using paths relative to the pack root.
+- The pack may contain any number of modules.
+- Individual modules can be enabled or disabled after import.
+- A bad module should ideally not prevent other valid modules in the pack
+  from being imported; exact validation/import policy remains to be designed.
+
+Pack manifest example:
+
+{
+  "schemaVersion": 1,
+  "pack": {
+    "id": "com.example.mainpack",
+    "name": "Main Pack",
+    "version": "1.0.0",
+    "author": "Example",
+    "description": "A collection of Island modules",
+    "icon": "assets/appicon.png"
+  },
+  "modules": [
+    {
+      "id": "notifications",
+      "file": "modules/notifications.json",
+      "enabled": true
+    },
+    {
+      "id": "battery",
+      "file": "modules/battery.json",
+      "enabled": true
+    }
+  ]
+}
+
+PACK ICON RULES (AGREED)
+- Each pack has one icon, referenced by pack.icon (suggested path:
+  assets/appicon.png).
+- There are no individual module icons.
+- If the pack icon is missing or invalid, Island uses a built-in fallback
+  icon.
+- The icon represents the pack in the module manager.
+
+============================================================
+2. INDIVIDUAL MODULE METADATA (AGREED)
+============================================================
+
+Each file in modules/ describes one module.
+
+Required metadata:
+- id: unique module identifier within the pack.
+- name: human-readable module name.
+- description: what the module does.
+
+No individual module version field is required.
+
+Initial module skeleton:
+
+{
+  "id": "notifications",
+  "name": "Notifications",
+  "description": "Displays supported notifications in Island",
+  "triggers": [],
+  "display": {},
+  "actions": {}
+}
+
+============================================================
+3. TRIGGERS AND FILTERS (STRUCTURE AGREED; DETAILS DEFERRED)
+============================================================
+
+- A module may contain multiple triggers. This is agreed.
+- Each trigger will identify an event.
+- Filters are optional conditions that decide which matching events
+  should activate the trigger.
+- No filter means all events of that event type are eligible.
+- Exact event names, event payload fields, filter syntax, operators,
+  validation, and supported trigger/action relationships will be designed
+  later. Do not treat earlier examples as a finalized event API.
+
+Illustrative trigger only:
+
+{
+  "event": "notification.posted",
+  "filter": {
+    "package": "com.whatsapp"
+  }
+}
+
+FILTER ENGINE DIRECTION (PROPOSED)
+- Use a generic filter evaluator with a built-in registry of supported
+  event fields and operators.
+- Module JSON describes conditions; it never executes code.
+- Event-specific fields and supported operators will be explicitly
+  documented later.
+- Unsupported fields/operators should be rejected during validation,
+  rather than silently ignored.
+
+============================================================
+4. DISPLAY SYSTEM (DISPLAY TYPES AGREED IN PRINCIPLE)
+============================================================
+
+Each module's display configuration selects a display type. Each type
+contains a set of display objects/components appropriate to that use case.
+For example, a progress display may contain an app identity component and
+a progress-ring component. The following is a working component map, not
+a frozen schema. Component names, required/optional status, and exact JSON
+syntax still need to be decided together.
+
+A. notification
+Purpose:
+- Show incoming alerts and messages.
+
+Likely display objects:
+- app identity: app icon and/or app name.
+- title: notification title or sender.
+- message: notification body.
+- timestamp: notification time.
+- optional sender/avatar image.
+- optional attachment/media preview.
+- optional grouped-notification count.
+
+B. media
+Purpose:
+- Show currently playing audio or other media sessions.
+
+Likely display objects:
+- app identity: media app icon/name.
+- artwork: album, podcast, or media artwork.
+- title: track/episode title.
+- subtitle: artist, creator, or source.
+- playback progress/timeline.
+- playback state: playing/paused.
+- optional controls: play/pause, next, previous.
+- optional waveform or audio visualizer.
+
+C. progress
+Purpose:
+- Show an ongoing task such as download, upload, install, or transfer.
+
+Likely display objects:
+- app/task identity: app icon and/or task icon.
+- title: task or file name.
+- subtitle/status: downloading, installing, etc.
+- progress indicator: ring and/or bar.
+- percentage or progress value.
+- optional secondary information such as time remaining or file size.
+
+D. live_activity
+Purpose:
+- Show an activity that remains relevant while it is ongoing, such as a
+  timer, navigation session, delivery, or ride.
+
+Likely display objects:
+- activity/service identity icon.
+- title.
+- subtitle or contextual details.
+- leading and trailing values (for example, ETA and distance).
+- optional timer/countdown.
+- optional progress indicator.
+- optional action controls.
+
+E. status
+Purpose:
+- Show a device or system state, such as battery, charging, Bluetooth,
+  Wi-Fi, USB, hotspot, or recording state.
+
+Likely display objects:
+- status/system icon.
+- title or state label.
+- current value/state.
+- optional detail/subtitle.
+- optional progress ring/bar (for example, battery percentage).
+- optional secondary indicator.
+
+F. custom
+Purpose:
+- Allow creators to compose a display from supported building blocks.
+
+Potential shared building blocks:
+- app icon / system icon / pack asset image.
+- text (title, subtitle, body, small label).
+- image or artwork.
+- progress ring.
+- progress bar.
+- waveform.
+- button/action control.
+- spacer/divider or layout grouping.
+
+The custom type should still use a restricted declarative component set.
+No arbitrary Java/Kotlin/JavaScript execution or arbitrary native view
+inflation from module JSON.
+
+============================================================
+5. DISPLAY LAYOUTS AND BEHAVIOUR (NOT YET DECIDED)
+============================================================
+
+Topics to settle later:
+- Whether compact and expanded layouts are both defined independently.
+- Whether each display type has a fixed component arrangement or allows
+  component placement/reordering.
+- Which components are mandatory for each display type.
+- Whether display types share one common component vocabulary.
+- How dynamic event values are bound into text and component properties.
+- How pack assets are referenced and validated.
+- Display duration, auto-collapse, and persistence rules.
+- How display updates and repeated events are handled.
+- Accessibility labels and fallback behaviour for missing content.
+
+============================================================
+6. ACTIONS (NOT YET DECIDED)
+============================================================
+
+The module skeleton includes an actions section, but the schema is not
+finalized.
+
+Potential direction:
+- Actions are declarative references to a restricted allowlist of Island
+  operations.
+- Display components may refer to named actions.
+- No arbitrary code execution.
+- Exact action types, permissions, and invocation rules remain open.
+
+============================================================
+7. ASSETS (PACKAGE DIRECTION AGREED; FULL RULES OPEN)
+============================================================
+
+- Assets are shared at the pack level in assets/.
+- Multiple modules may reference the same asset.
+- Suggested organization:
+    assets/icons/
+    assets/images/
+    assets/animations/
+- These subfolders are conventions, not yet enforced.
+- Pack icon is the single pack-level icon; module icons are not used.
+- Exact supported formats, size limits, path rules, caching, and animation
+  support remain to be specified.
+
+============================================================
+8. SECURITY / VALIDATION PRINCIPLES
+============================================================
+
+- JSON is declarative data, not executable code.
+- Island owns event listening, event normalization, filtering, rendering,
+  and action execution.
+- Modules can only use supported events, fields, components, and actions.
+- Validate JSON structure and all asset paths before activation.
+- Reject path traversal and references outside the imported pack.
+- Restrict image dimensions, file sizes, and animation resource use.
+- Request Android permissions through Island's normal user-facing flows;
+  a module cannot grant itself permissions.
+
+============================================================
+9. CURRENT NEXT STEP
+============================================================
+
+Continue designing the display section one display type at a time.
+For each display type, agree on:
+1. Its component/object list.
+2. Required versus optional components.
+3. Properties each component needs.
+4. How components are arranged in compact and expanded states.
+5. Which values can come from event data.
+
+This file is a temporary working plan. It records current decisions and
+proposals; it is not an implementation specification and does not mean
+the module system has been coded.
