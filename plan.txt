@@ -353,3 +353,21 @@ For each display type, agree on:
 This file is a temporary working plan. It records current decisions and
 proposals; it is not an implementation specification and does not mean
 the module system has been coded.
+
+
+============================================================
+10. TIMER / STOPWATCH INTEGRATION (UPDATED DIRECTION)
+============================================================
+
+- Google Clock is the intended external Clock app integration target for
+  timer and stopwatch detection.
+- Vivo Clock is no longer a target for the initial integration.
+- Detection should first investigate Google Clock's observable Android
+  interfaces, especially notifications and any documented/exported
+  integration points.
+- Do not assume that Google Clock exposes a stable third-party API or that
+  internal broadcasts/actions are public. Verify the installed app's
+  actual behaviour and component accessibility before depending on them.
+- The timer/stopwatch trigger class and its event/state fields remain part
+  of the module-system design; exact event names and payloads are not yet
+  finalized.
