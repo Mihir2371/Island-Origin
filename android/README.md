@@ -4,7 +4,7 @@ A tiny Kotlin Android overlay facade. It draws only what your `Island.draw {}` c
 
 ## Build
 
-Open the `android/` folder in Android Studio, or run `./gradlew assembleDebug` from this directory. The GitHub Actions workflow builds the debug APK automatically on pushes to `main`, pull requests, or manual dispatch.
+Open the `android/` folder in Android Studio, or run `./gradlew assembleDebug` from this directory. GitHub Actions builds the debug APK automatically on pushes to `main`, pull requests, or manual dispatch.
 
 The included `gradlew` bootstraps Gradle 8.13 if Gradle is not already installed. The project uses Android Gradle Plugin 8.13.2, Kotlin 2.2.20, Java 17, compile/target SDK 36, and min SDK 26. No runtime libraries are required.
 
@@ -42,4 +42,3 @@ Island.stop(context)
 The drawing callback runs on the main/UI thread. Keep it fast and avoid blocking work. Dimensions are physical pixels, not dp.
 
 This is a drawing foundation with a standard pill and optional iPhone-13-inspired waterdrop silhouette, not a complete animated Dynamic Island UI.
-```
