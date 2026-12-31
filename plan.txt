@@ -219,8 +219,61 @@ No arbitrary Java/Kotlin/JavaScript execution or arbitrary native view
 inflation from module JSON.
 
 ============================================================
-5. DISPLAY LAYOUTS AND BEHAVIOUR (NOT YET DECIDED)
+5. ISLAND PRESENTATION STATES (AGREED)
 ============================================================
+
+Every display type can be presented through three Island states. These
+states describe the overall Island presentation, not separate display
+types. A display type supplies its content/components; the state controls
+how that content is laid out and how much screen space the Island uses.
+
+A. collapsed
+- The normal, small Island/pill remains in its standard position and size.
+- Shows only a minimal event representation suitable for the available
+  space (for example, an app/status icon or a short event indicator).
+- Does not expand horizontally to the screen edges.
+- Does not grow vertically into a popup.
+
+B. compact
+- A popup presentation used for brief events such as charging, connection
+  changes, or short notifications.
+- The Island extends horizontally toward the left and right screen edges,
+  while preserving a professional, deliberate margin from both edges.
+- It does not increase the Island's vertical height; it remains within the
+  standard Island height.
+- Content must be adapted to this narrow, single-row/standard-height
+  presentation. Components that do not fit may be omitted or represented
+  more compactly; exact rules remain to be designed.
+
+C. expanded
+- The fully expanded Island presentation.
+- May grow vertically and use a larger layout to show more information,
+  images, progress details, and interactive controls.
+- Exact dimensions, animation, and layout rules remain to be designed.
+
+All display types (notification, media, progress, live_activity, status,
+custom) may define content for these states as appropriate. Not every
+component must appear in every state. The module/display schema should
+make it possible to specify the components and content for each state.
+
+============================================================
+6. DISPLAY LAYOUTS AND BEHAVIOUR (NOT YET DECIDED)
+============================================================
+
+Topics to settle later:
+- Exact JSON representation of collapsed, compact, and expanded content.
+- Whether a display type can omit a state or must provide all three.
+- Whether compact and expanded layouts are independently defined.
+- Whether each display type has a fixed component arrangement or allows
+  component placement/reordering.
+- Which components are mandatory for each display type and state.
+- Whether display types share one common component vocabulary.
+- How dynamic event values are bound into text and component properties.
+- How pack assets are referenced and validated.
+- Display duration, auto-collapse, and persistence rules.
+- How display updates and repeated events are handled.
+- Accessibility labels and fallback behaviour for missing content.
+
 
 Topics to settle later:
 - Whether compact and expanded layouts are both defined independently.
