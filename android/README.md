@@ -42,3 +42,34 @@ Island.stop(context)
 The drawing callback runs on the main/UI thread. Keep it fast and avoid blocking work. Dimensions are physical pixels, not dp.
 
 This is a drawing foundation with a standard pill and optional iPhone-13-inspired waterdrop silhouette, not a complete animated Dynamic Island UI.
+
+
+## Module pack parser (stage one)
+
+The app includes `PackParser`, a lightweight ZIP/JSON reader. It does not
+execute module code or activate triggers/actions.
+
+The parser accepts a ZIP containing a root `index.json`, module JSON files
+under `modules/`, and optional shared files under `assets/`. It validates
+the pack manifest, module metadata, module IDs, referenced module paths, and
+the top-level `triggers`, `display`, and `actions` JSON types. The inner
+schemas for those three sections are intentionally preserved for later stages.
+
+Example call after receiving a ZIP document URI from the Android file picker:
+
+```kotlin
+when (val result = PackParser.parse(context, zipUri)) {
+    is PackParseResult.Success -> {
+        val pack = result.pack
+        // Show pack details and warnings before a later import/activation step.
+    }
+    is PackParseResult.Failure -> {
+        // Show result.reason and any per-module result.details.
+    }
+}
+```
+
+The parser enforces archive, entry-count, JSON-size, and unpacked-size limits;
+rejects unsafe ZIP paths and duplicate entries; skips invalid individual
+modules when other valid modules remain; and reports warnings. It reads assets
+as paths only, rather than decoding or retaining image bytes in memory.
